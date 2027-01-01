@@ -1,0 +1,29 @@
+fn half(x: int) -> int { return x / 2 }
+fn main() {
+    var big = 0 - 1
+    print(big)
+    print(big / 2)
+    print(big % 10)
+    if big > 5 { print("u ok") }
+    var a: int = -7
+    print(a)
+    print(a / 2)
+    print(a % 2)
+    if a < 5 { print("s ok") }
+    print(half(-10))
+    print("${a} and ${big}")
+    print(a >> 1)
+    print(big >> 60)
+    var n = 6
+    print(n & 3)
+    print(n | 9)
+    print(n ^ 5)
+    print(~n)
+    print(~a)
+    print(1 << 40)
+    print(n << 2 >> 1)
+    print(n & 2 == 2)
+    var m: int = n as int
+    m -= 10
+    print(m)
+}

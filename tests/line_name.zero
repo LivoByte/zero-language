@@ -1,0 +1,7 @@
+fn main() {
+    var a = 1
+    var b: str = "x"
+    print(missing)
+
+    print(a)
+}

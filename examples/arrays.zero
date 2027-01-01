@@ -1,0 +1,26 @@
+import "stats.zero"
+
+struct Item { name: str  tags: []str  count: u64 }
+
+fn main() {
+    var a = new [5]u64
+    for i in 0..len(a) { a[i] = (7 * i + 3) % 11 }
+    sort(a)
+    for i in 0..len(a) { print(a[i]) }
+    print(total(a))
+
+    var items = new [2]Item
+    items[0] = new Item
+    items[0].name = "pen"
+    items[0].tags = new [2]str
+    items[0].tags[1] = "blue"
+    items[0].count += 4
+    print(items[0].name)
+    print(items[0].tags[1])
+    print(items[0].count)
+    var word = "zero"
+    print(len(word))
+    print(word[0])
+    a[5] = 1
+    print("not reached")
+}

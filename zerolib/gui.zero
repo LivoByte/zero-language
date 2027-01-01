@@ -1,0 +1,476 @@
+// Simple Windows GUI, written in Zero.
+// win_api(which, args) calls USER32:
+// 0 CreateWindowExA 1 GetMessageA 2 TranslateMessage 3 DispatchMessageA
+// 4 IsWindow 5 SetTimer 6 SetWindowTextA
+// 7 RegisterClassA 8 DefWindowProcA 9 LoadCursorA
+// 10 GetDC 11 ReleaseDC 12 SendMessageA 13 DrawTextA
+// 14 GetWindowTextA
+// 147 GetClientRect 148 MoveWindow 149 GetCursorPos 150 WindowFromPoint
+// GDI32 starts at 45: CreateCompatibleDC, CreateCompatibleBitmap, SelectObject,
+// CreateSolidBrush, DeleteObject, DeleteDC, RoundRect, GetStockObject,
+// SetBkMode, SetTextColor, CreateFontIndirectA
+//
+// Labels and buttons are pictures that we draw and Windows keeps on screen.
+// Style them with Zero commands:
+//   gui_background(button, rgb(22, 163, 74))
+//   gui_round(button, 20)
+import "color.zero"
+var gui_items: u64 = 0
+var gui_places: u64 = 0  // where each control was put, for stretching
+var gui_hover: u64 = 0  // the button under the mouse
+var gui_base_w: u64 = 0  // the size of the window when it opened
+var gui_base_h: u64 = 0
+var gui_now_w: u64 = 0
+var gui_now_h: u64 = 0
+var gui_enter: u64 = 0  // the text box where Enter was just pressed
+var gui_wheel: u64 = 0  // 1 wheel up, 2 wheel down
+var gui_back: u64 = 0  // the window color
+var gui_chosen: u64 = 0  // 1 once the program picks its own color
+fn gui_box(x: u64, y: u64, w: u64, h: u64) -> []u64 {
+    var a = new [12]u64
+    a[4] = x
+    a[5] = y
+    a[6] = w
+    a[7] = h
+    return a
+}
+fn gui_make(kind: str, title: str, style: u64, a: []u64, parent: u64) -> u64 {
+    a[1] = kind as u64 + 8
+    a[2] = title as u64 + 8
+    a[3] = style
+    a[8] = parent
+    var made = win_api(0, a)
+    if parent != 0 {
+        var place = alloc(56)
+        store64(place + 8, made)
+        for i in 0..4 { store64(place + 16 + i * 8, a[4 + i]) }
+        store64(place, gui_places)
+        gui_places = place
+    }
+    return made
+}
+// a window type of our own, so the title bar and borders behave normally
+fn gui_register(kind: str) {
+    var cur = new [12]u64
+    cur[1] = 32512  // the arrow pointer
+    var wc = alloc(72)
+    // Windows handles messages itself: this is the address of DefWindowProcA
+    store64(wc + 8, load64(4199224 + 8 * 8))
+    store64(wc + 24, 4194304)  // this program
+    store64(wc + 40, win_api(9, cur))
+    store64(wc + 48, gui_call(48, gui_back, 0, 0))  // background color
+    store64(wc + 64, kind as u64 + 8)
+    var a = new [12]u64
+    a[0] = wc
+    win_api(7, a)
+}
+fn gui_call(which: u64, a0: u64, a1: u64, a2: u64) -> u64 {
+    var a = new [12]u64
+    a[0] = a0
+    a[1] = a1
+    a[2] = a2
+    return win_api(which, a)
+}
+fn gui_window(title: str, w: u64, h: u64) -> u64 {
+    if gui_chosen == 0 { gui_back = 16184563 }  // light gray, #f3f4f6
+    gui_register("ZeroWindow")
+    var win = gui_make("ZeroWindow", title, 315556096, gui_box(200, 150, w, h), 0)
+    var a = new [12]u64
+    a[2] = 100
+    win_api(5, a)
+    var size = alloc(16)
+    gui_call(147, win, size, 0)
+    gui_base_w = gui_read4(size + 8)
+    gui_base_h = gui_read4(size + 12)
+    gui_now_w = gui_base_w
+    gui_now_h = gui_base_h
+    return win
+}
+// a window with its own color
+fn gui_window_color(title: str, w: u64, h: u64, color: u64) -> u64 {
+    gui_back = color
+    gui_chosen = 1
+    return gui_window(title, w, h)
+}
+fn gui_read4(at: u64) -> u64 {
+    return load8(at) + load8(at + 1) * 256 + load8(at + 2) * 65536 + load8(at + 3) * 16777216
+}
+fn gui_put4(at: u64, v: u64) {
+    var x = v
+    for i in 0..4 {
+        store8(at + i, x % 256)
+        x = x / 256
+    }
+}
+fn gui_font(item: u64) -> u64 {
+    var f = alloc(64)
+    // a negative height asks for letters of that size
+    gui_put4(f, 4294967296 - load64(item + 64))
+    gui_put4(f + 16, load64(item + 72))
+    store8(f + 23, 1)
+    store8(f + 26, 5)  // smooth letters
+    var face = load64(item + 80)
+    for i in 0..load64(face) { store8(f + 28 + i, load8(face + 8 + i)) }
+    return gui_call(55, f, 0, 0)
+}
+// a filled box with round corners
+fn gui_fill(dc: u64, color: u64, w: u64, h: u64, radius: u64) {
+    var brush = gui_call(48, color, 0, 0)
+    var old = gui_call(47, dc, brush, 0)
+    var a = new [12]u64
+    a[0] = dc
+    a[3] = w + 1
+    a[4] = h + 1
+    a[5] = radius * 2
+    a[6] = radius * 2
+    win_api(51, a)
+    gui_call(47, dc, old, 0)
+    gui_call(49, brush, 0, 0)
+}
+// one dot of color
+fn gui_dot(dc: u64, color: u64, x: u64, y: u64) {
+    var brush = gui_call(48, color, 0, 0)
+    var old = gui_call(47, dc, brush, 0)
+    var a = new [12]u64
+    a[0] = dc
+    a[1] = x
+    a[2] = y
+    a[3] = x + 2
+    a[4] = y + 2
+    win_api(51, a)
+    gui_call(47, dc, old, 0)
+    gui_call(49, brush, 0, 0)
+}
+// mixes two colors: part 0 is all `back`, 16 is all `front`
+fn gui_mix(front: u64, back: u64, part: u64) -> u64 {
+    var out: u64 = 0
+    var scale: u64 = 1
+    var f = front
+    var b = back
+    for i in 0..3 {
+        out += ((f % 256) * part + (b % 256) * (16 - part)) / 16 * scale
+        f = f / 256
+        b = b / 256
+        scale = scale * 256
+    }
+    return out
+}
+// a rounded box with smooth edges: each corner dot is tested 16 times
+fn gui_smooth(dc: u64, color: u64, w: u64, h: u64, radius: u64) {
+    gui_fill(dc, color, w, h, 0)
+    var r = radius
+    if r > w / 2 { r = w / 2 }
+    if r > h / 2 { r = h / 2 }
+    var far = r * 8
+    for y in 0..r {
+        for x in 0..r {
+            var inside: u64 = 0
+            for sy in 0..4 {
+                for sx in 0..4 {
+                    var dx = far - (x * 8 + sx * 2 + 1)
+                    var dy = far - (y * 8 + sy * 2 + 1)
+                    if dx * dx + dy * dy <= far * far { inside += 1 }
+                }
+            }
+            if inside < 16 {
+                var shade = gui_mix(color, gui_back, inside)
+                gui_dot(dc, shade, x, y)
+                gui_dot(dc, shade, w - 1 - x, y)
+                gui_dot(dc, shade, x, h - 1 - y)
+                gui_dot(dc, shade, w - 1 - x, h - 1 - y)
+            }
+        }
+    }
+}
+// a slightly lighter shade, for hover
+fn gui_lighter(color: u64) -> u64 {
+    var c = color
+    var out: u64 = 0
+    var scale: u64 = 1
+    for i in 0..3 {
+        var part = c % 256
+        out += (part + (255 - part) / 6) * scale
+        c = c / 256
+        scale = scale * 256
+    }
+    return out
+}
+fn gui_draw(item: u64) {
+    var w = load64(item + 16)
+    var h = load64(item + 24)
+    var screen = gui_call(10, 0, 0, 0)
+    var dc = gui_call(45, screen, 0, 0)
+    var picture = gui_call(46, screen, w, h)
+    var before = gui_call(47, dc, picture, 0)
+    gui_call(47, dc, gui_call(52, 8, 0, 0), 0)  // no outline
+    gui_fill(dc, gui_back, w, h, 0)
+    var fill = load64(item + 40)
+    if gui_hover == load64(item + 8) { fill = gui_lighter(fill) }
+    gui_smooth(dc, fill, w, h, load64(item + 56))
+    var font = gui_font(item)
+    var oldfont = gui_call(47, dc, font, 0)
+    gui_call(53, dc, 1, 0)  // text without a box behind it
+    gui_call(54, dc, load64(item + 48), 0)
+    var area = alloc(16)
+    gui_put4(area, 4)
+    gui_put4(area + 8, w - 4)
+    gui_put4(area + 12, h)
+    var title = load64(item + 32)
+    var a = new [12]u64
+    a[0] = dc
+    a[1] = title + 8
+    a[2] = load64(title)
+    a[3] = area
+    a[4] = 2084 + load64(item + 88)  // one line, centered top to bottom
+    win_api(13, a)
+    gui_call(47, dc, oldfont, 0)
+    gui_call(49, font, 0, 0)
+    gui_call(47, dc, before, 0)
+    gui_call(50, dc, 0, 0)
+    gui_call(11, 0, screen, 0)
+    // hand the picture to the control and throw the previous one away
+    var a2 = new [12]u64
+    a2[0] = load64(item + 8)
+    a2[1] = 370
+    a2[3] = picture
+    var previous = win_api(12, a2)
+    if previous != 0 { gui_call(49, previous, 0, 0) }
+}
+fn gui_item(win: u64, title: str, box: []u64) -> u64 {
+    var item = alloc(112)
+    store64(item + 16, box[6])
+    store64(item + 24, box[7])
+    store64(item + 32, title as u64)
+    store64(item + 64, 16)
+    store64(item + 72, 400)
+    store64(item + 80, "Segoe UI" as u64)
+    var hwnd = gui_make("STATIC", "", 1342177550, box, win)
+    store64(item + 8, hwnd)
+    store64(item, gui_items)
+    gui_items = item
+    return item
+}
+fn gui_label(win: u64, title: str, x: u64, y: u64, w: u64, h: u64) -> u64 {
+    var item = gui_item(win, title, gui_box(x, y, w, h))
+    store64(item + 40, gui_back)
+    store64(item + 48, 2562833)
+    gui_draw(item)
+    return load64(item + 8)
+}
+fn gui_button(win: u64, title: str, x: u64, y: u64, w: u64, h: u64) -> u64 {
+    var item = gui_item(win, title, gui_box(x, y, w, h))
+    store64(item + 40, 15426341)
+    store64(item + 48, 16777215)
+    store64(item + 56, 10)
+    store64(item + 72, 600)
+    store64(item + 88, 1)
+    store64(item + 96, 1)  // it is a button
+    gui_draw(item)
+    return load64(item + 8)
+}
+fn gui_find(hwnd: u64) -> u64 {
+    var item = gui_items
+    while item != 0 {
+        if load64(item + 8) == hwnd { return item }
+        item = load64(item)
+    }
+    return 0
+}
+fn gui_background(hwnd: u64, value: u64) {
+    var item = gui_find(hwnd)
+    if item == 0 { return }
+    store64(item + 40, value)
+    gui_draw(item)
+}
+fn gui_color(hwnd: u64, value: u64) {
+    var item = gui_find(hwnd)
+    if item == 0 { return }
+    store64(item + 48, value)
+    gui_draw(item)
+}
+fn gui_round(hwnd: u64, value: u64) {
+    var item = gui_find(hwnd)
+    if item == 0 { return }
+    store64(item + 56, value)
+    gui_draw(item)
+}
+fn gui_text_size(hwnd: u64, value: u64) {
+    var item = gui_find(hwnd)
+    if item == 0 { return }
+    store64(item + 64, value)
+    gui_draw(item)
+}
+fn gui_bold(hwnd: u64) {
+    var item = gui_find(hwnd)
+    if item == 0 { return }
+    store64(item + 72, 700)
+    gui_draw(item)
+}
+fn gui_center(hwnd: u64) {
+    var item = gui_find(hwnd)
+    if item == 0 { return }
+    store64(item + 88, 1)
+    gui_draw(item)
+}
+fn gui_right(hwnd: u64) {
+    var item = gui_find(hwnd)
+    if item == 0 { return }
+    store64(item + 88, 2)
+    gui_draw(item)
+}
+fn gui_font_name(hwnd: u64, name: str) {
+    var item = gui_find(hwnd)
+    if item == 0 { return }
+    store64(item + 80, name as u64)
+    gui_draw(item)
+}
+fn gui_set(hwnd: u64, title: str) {
+    var item = gui_find(hwnd)
+    if item == 0 {
+        // a text box keeps its own text
+        gui_call(6, hwnd, title as u64 + 8, 0)
+        return
+    }
+    store64(item + 32, title as u64)
+    gui_draw(item)
+}
+// a box the user can type in
+fn gui_input(win: u64, x: u64, y: u64, w: u64, h: u64) -> u64 {
+    var box = gui_make("EDIT", "", 1350566016, gui_box(x, y, w, h), win)
+    var style = alloc(96)
+    store64(style + 64, 18)
+    store64(style + 72, 400)
+    store64(style + 80, "Segoe UI" as u64)
+    gui_call(12, box, 48, gui_font(style))  // set its font
+    return box
+}
+// 1 when gui_wait returned because Enter was pressed in this box
+fn gui_pressed_enter(box: u64) -> u64 {
+    if gui_enter == box { return 1 }
+    return 0
+}
+// what is in a text box, up to 999 letters
+fn gui_get(box: u64) -> str {
+    var out = alloc(1016)
+    var n = gui_call(14, box, out + 8, 1000)
+    store64(out, n % 4294967296)
+    return out as str
+}
+// How a control follows the window when it gets bigger.
+// 1 wider, 2 taller, 4 moves right, 8 moves down
+fn gui_follow(hwnd: u64, how: u64) {
+    var place = gui_places
+    while place != 0 {
+        if load64(place + 8) == hwnd {
+            var old = load64(place + 48)
+            if old / how % 2 == 0 { store64(place + 48, old + how) }
+        }
+        place = load64(place)
+    }
+}
+fn gui_grow_wide(hwnd: u64) { gui_follow(hwnd, 1) }
+fn gui_grow_tall(hwnd: u64) { gui_follow(hwnd, 2) }
+fn gui_stick_right(hwnd: u64) { gui_follow(hwnd, 4) }
+fn gui_stick_bottom(hwnd: u64) { gui_follow(hwnd, 8) }
+fn gui_arrange(win: u64) {
+    var size = alloc(16)
+    gui_call(147, win, size, 0)
+    var w = gui_read4(size + 8)
+    var h = gui_read4(size + 12)
+    // 0 means the window is minimized
+    if w == 0 or h == 0 { return }
+    if w == gui_now_w and h == gui_now_h { return }
+    gui_now_w = w
+    gui_now_h = h
+    var more_w: u64 = 0
+    var more_h: u64 = 0
+    if w > gui_base_w { more_w = w - gui_base_w }
+    if h > gui_base_h { more_h = h - gui_base_h }
+    var place = gui_places
+    while place != 0 {
+        var how = load64(place + 48)
+        if how != 0 {
+            var a = new [12]u64
+            a[0] = load64(place + 8)
+            for i in 0..4 { a[1 + i] = load64(place + 16 + i * 8) }
+            if how / 4 % 2 == 1 { a[1] += more_w }
+            if how / 8 % 2 == 1 { a[2] += more_h }
+            if how % 2 == 1 { a[3] += more_w }
+            if how / 2 % 2 == 1 { a[4] += more_h }
+            a[5] = 1
+            win_api(148, a)
+            var item = gui_find(a[0])
+            if item != 0 {
+                store64(item + 16, a[3])
+                store64(item + 24, a[4])
+                gui_draw(item)
+            }
+        }
+        place = load64(place)
+    }
+}
+fn gui_watch_mouse() {
+    var point = alloc(16)
+    gui_call(149, point, 0, 0)
+    var under = gui_call(150, load64(point), 0, 0)
+    var item = gui_find(under)
+    if item == 0 { under = 0 }
+    elif load64(item + 96) == 0 { under = 0 }
+    if under == gui_hover { return }
+    var old = gui_find(gui_hover)
+    gui_hover = under
+    if old != 0 { gui_draw(old) }
+    if under != 0 { gui_draw(item) }
+}
+// waits for a click; returns what was clicked, or 0 when the window is closed
+fn gui_wait(win: u64) -> u64 {
+    var msg = alloc(64)
+    var get = new [12]u64
+    get[0] = msg
+    var send = new [12]u64
+    send[0] = msg
+    var check = new [12]u64
+    check[0] = win
+    while true {
+        win_api(1, get)
+        var hit = load64(msg)
+        var what = load8(msg + 8) + load8(msg + 9) * 256
+        gui_arrange(win)
+        gui_watch_mouse()
+        gui_enter = 0
+        gui_wheel = 0
+        if what == 522 {
+            if load8(msg + 19) >= 128 { gui_wheel = 2 }
+            else { gui_wheel = 1 }
+            return win
+        }
+        if what == 256 and hit != win and load64(msg + 16) == 13 {
+            gui_enter = hit
+            return hit
+        }
+        win_api(2, send)
+        win_api(3, send)
+        var alive = win_api(4, check)
+        // Windows fills only the low half of the answer
+        if load8_of(alive) == 0 { return 0 }
+        if what == 514 and hit != win { return hit }
+    }
+    return 0
+}
+fn load8_of(v: u64) -> u64 { return v - (v >> 8) * 256 }
+fn number_text(n: u64) -> str {
+    var buf = alloc(40)
+    var i: u64 = 30
+    var v = n
+    store8(buf + i, 48 + v % 10)
+    v = v / 10
+    while v != 0 {
+        i -= 1
+        store8(buf + i, 48 + v % 10)
+        v = v / 10
+    }
+    var s = alloc(40)
+    store64(s, 31 - i)
+    for k in 0..31 - i { store8(s + 8 + k, load8(buf + i + k)) }
+    return s as str
+}

@@ -1,0 +1,214 @@
+// Checked conversions and arithmetic. Nothing here stops the program: each
+// function gives back a result that says whether it worked, and if not, why.
+//   var age = parse_int(text)
+//   if age.ok { print(age.value) } else { print(age.error) }
+//   print(parse_int(text).or_else(0))
+
+struct IntResult { ok: bool, value: int, error: str }
+struct U64Result { ok: bool, value: u64, error: str }
+struct DecResult { ok: bool, value: dec, error: str }
+
+// the value, or `other` when it did not work
+fn IntResult.or_else(other: int) -> int {
+    if self.ok { return self.value }
+    return other
+}
+fn U64Result.or_else(other: u64) -> u64 {
+    if self.ok { return self.value }
+    return other
+}
+fn DecResult.or_else(other: dec) -> dec {
+    if self.ok { return self.value }
+    return other
+}
+// the value, or the error thrown (catch it with try)
+fn IntResult.must() -> int {
+    if not self.ok { throw self.error }
+    return self.value
+}
+fn U64Result.must() -> u64 {
+    if not self.ok { throw self.error }
+    return self.value
+}
+fn DecResult.must() -> dec {
+    if not self.ok { throw self.error }
+    return self.value
+}
+
+fn safe_int_ok(value: int) -> IntResult {
+    var r = new IntResult
+    r.ok = true
+    r.value = value
+    return r
+}
+fn safe_int_bad(error: str) -> IntResult {
+    var r = new IntResult
+    r.error = error
+    return r
+}
+fn safe_u64_ok(value: u64) -> U64Result {
+    var r = new U64Result
+    r.ok = true
+    r.value = value
+    return r
+}
+fn safe_u64_bad(error: str) -> U64Result {
+    var r = new U64Result
+    r.error = error
+    return r
+}
+fn safe_dec_ok(value: dec) -> DecResult {
+    var r = new DecResult
+    r.ok = true
+    r.value = value
+    return r
+}
+fn safe_dec_bad(error: str) -> DecResult {
+    var r = new DecResult
+    r.error = error
+    return r
+}
+
+// ---------- text to numbers ----------
+// only digits, with "-" in front for int and dec: no spaces, nothing after
+fn parse_u64(text: str) -> U64Result {
+    if len(text) == 0 { return safe_u64_bad("an empty text is not a number") }
+    var v: u64 = 0
+    for i in 0..len(text) {
+        var c = text[i]
+        if c < '0' or c > '9' { return safe_u64_bad("\"${text}\" is not a whole number") }
+        var d = c - '0'
+        if v > 1844674407370955161 or (v == 1844674407370955161 and d > 5) {
+            return safe_u64_bad("\"${text}\" is too large for a u64")
+        }
+        v = v * 10 + d
+    }
+    return safe_u64_ok(v)
+}
+fn parse_int(text: str) -> IntResult {
+    var start: u64 = 0
+    if len(text) > 0 {
+        if text[0] == '-' { start = 1 }
+    }
+    if len(text) == start { return safe_int_bad("\"${text}\" is not a whole number") }
+    // built as a negative number, because int goes one further that way
+    var v: int = 0
+    for i in start..len(text) {
+        var c = text[i]
+        if c < '0' or c > '9' { return safe_int_bad("\"${text}\" is not a whole number") }
+        var d = (c - '0') as int
+        if v < -922337203685477580 or (v == -922337203685477580 and d > 8) {
+            return safe_int_bad("\"${text}\" does not fit in an int")
+        }
+        v = v * 10 - d
+    }
+    if start == 1 { return safe_int_ok(v) }
+    if v == -9223372036854775808 { return safe_int_bad("\"${text}\" does not fit in an int") }
+    return safe_int_ok(-v)
+}
+// digits, then if wanted a point and 1 to 6 more digits
+fn parse_dec(text: str) -> DecResult {
+    var wrong = "\"${text}\" is not a decimal with at most 6 places"
+    var start: u64 = 0
+    if len(text) > 0 {
+        if text[0] == '-' { start = 1 }
+    }
+    var digits: u64 = 0
+    var places: u64 = 0
+    var point = false
+    var v: int = 0      // in millionths
+    for i in start..len(text) {
+        var c = text[i]
+        if c == '.' {
+            if point or digits == 0 { return safe_dec_bad(wrong) }
+            point = true
+        } else {
+            if c < '0' or c > '9' { return safe_dec_bad(wrong) }
+            if point {
+                places += 1
+                if places > 6 { return safe_dec_bad(wrong) }
+            } else { digits += 1 }
+            var d = (c - '0') as int
+            if v > 922337203685477580 or (v == 922337203685477580 and d > 7) {
+                return safe_dec_bad("\"${text}\" is too large for a dec")
+            }
+            v = v * 10 + d
+        }
+    }
+    if digits == 0 or (point and places == 0) { return safe_dec_bad(wrong) }
+    for i in places..6 {
+        if v > 922337203685477580 { return safe_dec_bad("\"${text}\" is too large for a dec") }
+        v = v * 10
+    }
+    if start == 1 { v = -v }
+    return safe_dec_ok((v / 1000000) as dec + (v % 1000000) as dec / 1000000)
+}
+
+// ---------- between number types ----------
+fn u64_to_int(n: u64) -> IntResult {
+    if n > 9223372036854775807 { return safe_int_bad("${n} is too large for an int") }
+    return safe_int_ok(n as int)
+}
+fn int_to_u64(n: int) -> U64Result {
+    if n < 0 { return safe_u64_bad("${n} is negative, so it cannot be a u64") }
+    return safe_u64_ok(n as u64)
+}
+fn int_to_dec(n: int) -> DecResult {
+    if n > 9223372036854 or n < -9223372036854 { return safe_dec_bad("${n} is too large for a dec") }
+    return safe_dec_ok(n as dec)
+}
+// fails rather than dropping a fraction
+fn dec_to_int(d: dec) -> IntResult {
+    var whole = d as int
+    if whole as dec != d { return safe_int_bad("${d} is not a whole number") }
+    return safe_int_ok(whole)
+}
+
+// ---------- arithmetic that reports instead of stopping ----------
+fn checked_add(a: int, b: int) -> IntResult {
+    var over = false
+    if b > 0 { over = a > 9223372036854775807 - b }
+    else { over = a < -9223372036854775808 - b }
+    if over { return safe_int_bad("${a} + ${b} does not fit in an int") }
+    return safe_int_ok(a + b)
+}
+fn checked_sub(a: int, b: int) -> IntResult {
+    var over = false
+    if b < 0 { over = a > 9223372036854775807 + b }
+    else { over = a < -9223372036854775808 + b }
+    if over { return safe_int_bad("${a} - ${b} does not fit in an int") }
+    return safe_int_ok(a - b)
+}
+fn checked_mul(a: int, b: int) -> IntResult {
+    var over = false
+    var top: int = 9223372036854775807
+    var bottom: int = -9223372036854775808
+    if a > 0 {
+        if b > 0 { over = a > top / b }
+        else { over = b < bottom / a }
+    } elif a < 0 {
+        if b > 0 { over = a < bottom / b }
+        elif b < 0 { over = b < top / a }
+    }
+    if over { return safe_int_bad("${a} * ${b} does not fit in an int") }
+    return safe_int_ok(a * b)
+}
+fn checked_div(a: int, b: int) -> IntResult {
+    if b == 0 { return safe_int_bad("${a} / 0: cannot divide by zero") }
+    if a == -9223372036854775808 and b == -1 { return safe_int_bad("${a} / ${b} does not fit in an int") }
+    return safe_int_ok(a / b)
+}
+fn checked_add_u64(a: u64, b: u64) -> U64Result {
+    if a > 18446744073709551615 - b { return safe_u64_bad("${a} + ${b} does not fit in a u64") }
+    return safe_u64_ok(a + b)
+}
+fn checked_sub_u64(a: u64, b: u64) -> U64Result {
+    if b > a { return safe_u64_bad("${a} - ${b} would go below 0") }
+    return safe_u64_ok(a - b)
+}
+fn checked_mul_u64(a: u64, b: u64) -> U64Result {
+    if b != 0 {
+        if a > 18446744073709551615 / b { return safe_u64_bad("${a} * ${b} does not fit in a u64") }
+    }
+    return safe_u64_ok(a * b)
+}

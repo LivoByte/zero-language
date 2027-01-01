@@ -1,0 +1,11 @@
+wrote a.out
+1
+too big: 9
+0
+0
+2
+inner too big: 3
+outer
+a
+uncaught error: too big: 5
+exit 1

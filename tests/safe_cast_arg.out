@@ -1,0 +1,7 @@
+
+Mistake in your program, line:
+3
+    show(12345)
+What is wrong:
+a value of the wrong type is given to:
+show

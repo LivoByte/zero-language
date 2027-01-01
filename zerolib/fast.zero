@@ -1,0 +1,118 @@
+// Fast arrays, byte buffers and a timer.
+//   var b = bytes_new(1000)
+//   b.set(0, 65)
+//   var a = ints_new(100)
+//   ints_sort(a)
+//   var t = timer_start()
+//   print(t.ms())
+
+// ---------- byte buffers ----------
+struct Bytes { data: u64, size: u64 }
+
+fn bytes_new(n: u64) -> Bytes {
+    var b = new Bytes
+    b.data = alloc(n)
+    b.size = n
+    return b
+}
+fn Bytes.len() -> u64 { return self.size }
+fn Bytes.check(i: u64) {
+    if i >= self.size { throw "byte index ${i} is outside 0..${self.size}" }
+}
+fn Bytes.get(i: u64) -> u64 {
+    self.check(i)
+    return load8(self.data + i)
+}
+fn Bytes.set(i: u64, value: u64) {
+    self.check(i)
+    if value > 255 { throw "a byte is 0 to 255, not ${value}" }
+    store8(self.data + i, value)
+}
+fn Bytes.fill(value: u64) {
+    if value > 255 { throw "a byte is 0 to 255, not ${value}" }
+    var at = self.data
+    var end = at + self.size
+    while at < end {
+        store8(at, value)
+        at += 1
+    }
+}
+
+// ---------- arrays of int ----------
+fn ints_new(n: u64) -> []int { return new [n]int }
+fn ints_fill(a: []int, value: int) {
+    for i in 0..len(a) { a[i] = value }
+}
+fn ints_sum(a: []int) -> int {
+    var total: int = 0
+    for x in a { total += x }
+    return total
+}
+fn ints_copy(a: []int) -> []int {
+    var b = new [len(a)]int
+    for i in 0..len(a) { b[i] = a[i] }
+    return b
+}
+// moves the item at `at` down until both items below it are smaller
+fn ints_sift(a: []int, at: u64, end: u64) {
+    var top = at
+    while top * 2 + 1 < end {
+        var child = top * 2 + 1
+        if child + 1 < end {
+            if a[child + 1] > a[child] { child += 1 }
+        }
+        if a[top] >= a[child] { return }
+        var t = a[top]
+        a[top] = a[child]
+        a[child] = t
+        top = child
+    }
+}
+// smallest first, in place (heap sort: no recursion, never slow)
+fn ints_sort(a: []int) {
+    var n = len(a)
+    var i = n / 2
+    while i > 0 {
+        i -= 1
+        ints_sift(a, i, n)
+    }
+    var end = n
+    while end > 1 {
+        end -= 1
+        var t = a[0]
+        a[0] = a[end]
+        a[end] = t
+        ints_sift(a, 0, end)
+    }
+}
+
+// ---------- timer ----------
+// milliseconds from a fixed moment: only differences mean something
+fn now_ms() -> u64 {
+    var buf = alloc(16)
+    if __host() == 0 {
+        os_call(228, 1, buf, 0)
+        return load64(buf) * 1000 + load64(buf + 8) / 1000000
+    }
+    var a = new [12]u64
+    a[0] = buf
+    win_api(139, a)
+    var hour = load8(buf + 8)
+    var minute = load8(buf + 10)
+    var second = load8(buf + 12)
+    var ms = load8(buf + 14) + load8(buf + 15) * 256
+    return ((hour * 60 + minute) * 60 + second) * 1000 + ms
+}
+struct Timer { start: u64 }
+fn timer_start() -> Timer {
+    var t = new Timer
+    t.start = now_ms()
+    return t
+}
+// milliseconds since timer_start
+fn Timer.ms() -> u64 {
+    var now = now_ms()
+    // the Windows clock starts over at midnight
+    if now < self.start { now += 86400000 }
+    return now - self.start
+}

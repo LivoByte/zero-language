@@ -1,0 +1,7 @@
+fn show(a: int, b: u64) { print(a) print(b) }
+fn main() {
+    var x: int = 1
+    var y: u64 = 2
+    show(x, y)
+    show(3, 4)
+}

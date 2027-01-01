@@ -1,0 +1,2 @@
+fn load8(a: u64) { }
+fn main() { }

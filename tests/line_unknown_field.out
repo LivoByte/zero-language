@@ -1,0 +1,7 @@
+
+Mistake in your program, line:
+4
+    print(p.zz)
+What is wrong:
+there is no field with this name:
+zz

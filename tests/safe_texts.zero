@@ -1,0 +1,10 @@
+import "list.zero"
+import "words.zero"
+fn main() {
+    var t = texts_new()
+    for i in 0..20 { t.add("n${i}") }
+    print(t.len())
+    print(t.get(19))
+    print(text_char(65))
+    try { print(t.get(20)) } catch e { print(e) }
+}

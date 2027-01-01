@@ -1,0 +1,6 @@
+
+Mistake in your program, line:
+2
+    print("abc)
+What is wrong:
+this text has no closing quote

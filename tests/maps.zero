@@ -1,0 +1,22 @@
+import "map.zero"
+fn build() -> Map { return fill(map_new()) }
+fn fill(m: Map) -> Map {
+    for i in 0..5000 { m.set("k${i}", i * 2) }
+    return m
+}
+fn main() {
+    var m = build()
+    print(m.len())
+    print(m.get("k4321"))
+    print(m.get("nope"))
+    m.set("k0", 7)
+    print(m.get("k0"))
+    m.remove("k0")
+    print(m.has("k0"))
+    print(m.has("k1"))
+    print(m.len())
+    print(m.key(0))
+    for i in 0..300000 { var t = "x${i}" }
+    print(m.get("k4999"))
+    try { print(m.key(9999)) } catch e { print(e) }
+}

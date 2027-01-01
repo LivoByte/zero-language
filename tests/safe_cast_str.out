@@ -1,0 +1,6 @@
+
+Mistake in your program, line:
+2
+    var s = 12345 as str
+What is wrong:
+this cannot become text, write "${x}" to show a number

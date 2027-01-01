@@ -1,0 +1,8 @@
+struct P { name: str }
+fn main() {
+    var p = new P
+    print(p.name + "!")
+    var a = new [3]str
+    print(len(a[2]))
+    print(a[0] == "")
+}

@@ -1,0 +1,17 @@
+// Handling numbers that may be wrong, without stopping the program.
+import "safe.zero"
+
+fn show(text: str) {
+    var n = parse_int(text)
+    if n.ok { print("${text} is a number, doubled: ${checked_mul(n.value, 2).or_else(0)}") }
+    else { print("problem: " + n.error) }
+}
+
+fn main() {
+    show("21")
+    show("twenty")
+    show("99999999999999999999")
+    print(checked_add(9223372036854775807, 1).error)
+    try { print(int_to_u64(-5).must()) } catch e { print("caught: " + e) }
+    print(parse_dec("19.95").or_else(0.0))
+}

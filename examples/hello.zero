@@ -1,0 +1,11 @@
+app "HartHello"
+
+fn fib(n: u64) -> u64 {
+    if n < 2 { return n }
+    return fib(n - 1) + fib(n - 2)
+}
+
+fn main() {
+    print("Hello from a compiled Zero program!")
+    for i in 1..11 { print(fib(i)) }
+}

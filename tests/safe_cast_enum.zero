@@ -1,0 +1,7 @@
+enum C { a, b }
+fn main() {
+    var n = 1
+    print((n as C) as u64)
+    n = 2
+    var c = n as C
+}

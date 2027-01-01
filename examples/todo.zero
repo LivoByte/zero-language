@@ -1,0 +1,71 @@
+import "gui.zero"
+import "file.zero"
+import "words.zero"
+import "time.zero"
+
+// shows the last 5 lines of the saved list
+fn show(rows: []u64, all: str) {
+    var p = all as u64
+    var total: u64 = 0
+    for i in 0..text_len(all) {
+        if load8(p + 8 + i) == 10 { total += 1 }
+    }
+    var skip: u64 = 0
+    if total > 5 { skip = total - 5 }
+    var start: u64 = 0
+    var line: u64 = 0
+    var row: u64 = 0
+    for i in 0..text_len(all) {
+        if load8(p + 8 + i) == 10 {
+            if line >= skip {
+                var task = text_part(all, start, i - start)
+                gui_set(rows[row], task)
+                row += 1
+            }
+            line += 1
+            start = i + 1
+        }
+    }
+    while row < 5 {
+        gui_set(rows[row], "")
+        row += 1
+    }
+}
+
+fn main() {
+    var win = gui_window_color("Zero To-Do", 420, 400, rgb(17, 24, 39))
+    var box = gui_input(win, 30, 30, 240, 34)
+    var add = gui_button(win, "Add", 285, 30, 100, 34)
+    gui_grow_wide(box)
+    gui_stick_right(add)
+    var rows = new [5]u64
+    for i in 0..5 {
+        rows[i] = gui_label(win, "", 30, 85 + i * 36, 355, 30)
+        gui_color(rows[i], rgb(255, 255, 255))
+        gui_grow_wide(rows[i])
+    }
+    var clear = gui_button(win, "Clear all", 30, 280, 140, 36)
+    gui_background(clear, rgb(55, 65, 81))
+    gui_stick_bottom(clear)
+
+    var all = file_read("todo.txt")
+    show(rows, all)
+    while true {
+        var hit = gui_wait(win)
+        if hit == 0 { break }
+        if hit == add or gui_pressed_enter(box) == 1 {
+            var task = gui_get(box)
+            if text_len(task) > 0 {
+                all = all + task + "   (" + date_today() + " " + time_now() + ")\n"
+                file_save("todo.txt", all)
+                gui_set(box, "")
+                show(rows, all)
+            }
+        }
+        if hit == clear {
+            all = ""
+            file_save("todo.txt", all)
+            show(rows, all)
+        }
+    }
+}

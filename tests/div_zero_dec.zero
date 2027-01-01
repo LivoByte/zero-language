@@ -1,0 +1,7 @@
+fn main() {
+    var a = 2.5
+    var z = 1
+    z -= 1
+    a /= z
+    print(a)
+}

@@ -1,0 +1,47 @@
+// A list that grows. list_new() holds numbers. For texts use texts_new():
+//   var names = texts_new()   names.add("Ann")   print(names.get(0))
+struct Texts { items: []str, count: u64 }
+fn texts_new() -> Texts {
+    var t = new Texts
+    t.items = new [8]str
+    return t
+}
+fn Texts.add(s: str) {
+    if self.count == len(self.items) {
+        var bigger = new [self.count * 2]str
+        for i in 0..self.count { bigger[i] = self.items[i] }
+        self.items = bigger
+    }
+    self.items[self.count] = s
+    self.count += 1
+}
+fn Texts.get(i: u64) -> str {
+    if i >= self.count { throw "Texts.get: no item ${i}" }
+    return self.items[i]
+}
+fn Texts.len() -> u64 { return self.count }
+fn list_new() -> u64 {
+    var l = alloc(24)
+    store64(l + 8, 8)
+    store64(l + 16, alloc(64))
+    return l
+}
+fn list_len(l: u64) -> u64 { return load64(l) }
+fn list_add(l: u64, v: u64) {
+    var n = load64(l)
+    var room = load64(l + 8)
+    if n == room {
+        var bigger = alloc(room * 16)
+        var old = load64(l + 16)
+        for i in 0..n { store64(bigger + i * 8, load64(old + i * 8)) }
+        store64(l + 8, room * 2)
+        store64(l + 16, bigger)
+    }
+    store64(load64(l + 16) + n * 8, v)
+    store64(l, n + 1)
+}
+// gets item i, or 0 when there is no such item
+fn list_get(l: u64, i: u64) -> u64 {
+    if i >= load64(l) { return 0 }
+    return load64(load64(l + 16) + i * 8)
+}

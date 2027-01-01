@@ -1,0 +1,14 @@
+fn next(c: Color) -> Color {
+    if c == Color.red { return Color.green }
+    return Color.blue
+}
+enum Color { red, green, blue }
+struct S { c: Color }
+fn Color.num() -> u64 { return self as u64 }
+fn main() {
+    var s = new S
+    print(s.c.num())
+    s.c = next(s.c)
+    print(s.c as u64)
+    if next(s.c) == Color.blue { print("blue") }
+}

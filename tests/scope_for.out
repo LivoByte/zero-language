@@ -1,0 +1,7 @@
+
+Mistake in your program, line:
+3
+    print(i)
+What is wrong:
+there is no variable with this name:
+i

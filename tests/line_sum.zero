@@ -1,0 +1,8 @@
+fn main() {
+    var a = 1
+    var b: str = "x"
+    var c = a + b
+
+    // a comment
+    print(a)
+}

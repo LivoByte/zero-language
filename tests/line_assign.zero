@@ -1,0 +1,6 @@
+fn main() {
+    var a = 1
+    var b: str = "x"
+    a = b
+    print(a)
+}

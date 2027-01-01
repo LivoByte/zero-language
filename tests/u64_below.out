@@ -1,0 +1,4 @@
+wrote a.out
+start
+u64 went below 0 at line 4
+exit 1

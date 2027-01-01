@@ -1,0 +1,29 @@
+// Everyday math with whole numbers
+fn abs(a: int) -> int {
+    if a < 0 { return 0 - a }
+    return a
+}
+fn min(a, b) -> u64 {
+    if a < b { return a }
+    return b
+}
+fn max(a, b) -> u64 {
+    if a > b { return a }
+    return b
+}
+fn power(base, times) -> u64 {
+    var r = 1
+    for i in 0..times { r *= base }
+    return r
+}
+// the square root, rounded down
+fn sqrt(a) -> u64 {
+    if a < 2 { return max(a, 0) }
+    var x = a
+    var y = a / 2 + 1
+    while y < x {
+        x = y
+        y = (x + a / x) / 2
+    }
+    return x
+}

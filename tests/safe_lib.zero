@@ -1,0 +1,52 @@
+import "safe.zero"
+fn si(r: IntResult) { if r.ok { print(r.value) } else { print(r.error) } }
+fn su(r: U64Result) { if r.ok { print(r.value) } else { print(r.error) } }
+fn sd(r: DecResult) { if r.ok { print(r.value) } else { print(r.error) } }
+fn main() {
+    si(parse_int("-9223372036854775808"))
+    si(parse_int("9223372036854775807"))
+    si(parse_int("9223372036854775808"))
+    si(parse_int("-9223372036854775809"))
+    si(parse_int(""))
+    si(parse_int("-"))
+    si(parse_int("12a"))
+    su(parse_u64("18446744073709551615"))
+    su(parse_u64("18446744073709551616"))
+    su(parse_u64("-1"))
+    sd(parse_dec("-2.5"))
+    sd(parse_dec("9223372036854.775807"))
+    sd(parse_dec("9223372036854.775808"))
+    sd(parse_dec("9223372036855"))
+    sd(parse_dec("1."))
+    sd(parse_dec(".5"))
+    sd(parse_dec("1.2345678"))
+    si(u64_to_int(18446744073709551615))
+    su(int_to_u64(-1))
+    su(int_to_u64(7))
+    sd(int_to_dec(10000000000000))
+    si(dec_to_int(-3.0))
+    si(dec_to_int(3.5))
+    var top: int = 9223372036854775807
+    var bottom: int = -9223372036854775808
+    si(checked_add(top, 1))
+    si(checked_add(bottom, -1))
+    si(checked_add(top, bottom))
+    si(checked_sub(bottom, 1))
+    si(checked_sub(-1, bottom))
+    si(checked_sub(0, bottom))
+    si(checked_mul(bottom, -1))
+    si(checked_mul(-1, bottom))
+    si(checked_mul(top, 2))
+    si(checked_mul(-2, top))
+    si(checked_mul(-3, -4))
+    si(checked_mul(0, bottom))
+    si(checked_div(1, 0))
+    si(checked_div(bottom, -1))
+    si(checked_div(-7, 2))
+    su(checked_add_u64(18446744073709551615, 1))
+    su(checked_sub_u64(1, 2))
+    su(checked_mul_u64(4294967296, 4294967296))
+    su(checked_mul_u64(6, 7))
+    print(parse_int("x").or_else(5))
+    try { print(parse_int("x").must()) } catch e { print("caught " + e) }
+}

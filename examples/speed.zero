@@ -1,0 +1,11 @@
+// The speed benchmark: adds up i % 7, 300 million times
+import "fast.zero"
+
+fn main() {
+    var t = timer_start()
+    var total: u64 = 0
+    for i in 0..300000000 { total += i % 7 }
+    var ms = t.ms()
+    print(total)
+    print("${ms} ms")
+}

@@ -1,0 +1,5 @@
+fn main() {
+    var n = 2305843009213693953
+    var a = new [n]u64
+    print(len(a))
+}

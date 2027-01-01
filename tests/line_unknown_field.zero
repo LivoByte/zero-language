@@ -1,0 +1,7 @@
+struct S { n: u64 }
+fn main() {
+    var p = new S
+    print(p.zz)
+
+    print(p.n)
+}

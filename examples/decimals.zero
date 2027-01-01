@@ -1,0 +1,7 @@
+fn main() {
+    var price = 2.50
+    var total = price * 3
+    var share = total / 4
+    print("total: ${total}")
+    print("each of 4 pays: ${share}")
+}

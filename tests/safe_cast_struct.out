@@ -1,0 +1,6 @@
+
+Mistake in your program, line:
+3
+    var p = 5 as P
+What is wrong:
+this cast is not safe: the value is not of that type

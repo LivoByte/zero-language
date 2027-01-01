@@ -1,0 +1,5 @@
+struct P { x: int }
+fn main() {
+    var p = 5 as P
+    print(p.x)
+}

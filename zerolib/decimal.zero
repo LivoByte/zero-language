@@ -1,0 +1,25 @@
+// Extra help for decimals. You can simply write 2.5 and use + - * /
+// These turn text such as "2.50" into a dec and back.
+fn dec(text: str) -> dec {
+    var p = text as u64
+    var v: u64 = 0
+    var place: u64 = 1000000
+    var after: u64 = 0
+    for i in 0..load64(p) {
+        var c = load8(p + 8 + i)
+        if c == 46 { after = 1 }
+        elif c >= 48 and c <= 57 {
+            if after == 0 { v = v * 10 + (c - 48) * 1000000 }
+            elif place > 1 {
+                place = place / 10
+                v += (c - 48) * place
+            }
+        }
+    }
+    var whole = v / 1000000
+    var rest = v % 1000000
+    return whole as dec + (rest as dec) / 1000000
+}
+fn dec_mul(a: dec, b: dec) -> dec { return a * b }
+fn dec_div(a: dec, b: dec) -> dec { return a / b }
+fn dec_text(a: dec) -> str { return "${a}" }

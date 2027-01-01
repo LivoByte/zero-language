@@ -1,0 +1,4 @@
+fn down(n: u64) -> u64 {
+    return down(n + 1) + 1
+}
+fn main() { print(down(0)) }

@@ -1,0 +1,5 @@
+fn main() {
+    var a: int = -9223372036854775808
+    var b: int = -1
+    print(a % b)
+}

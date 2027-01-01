@@ -1,0 +1,4 @@
+fn show(s: str) { print(s) }
+fn main() {
+    show(12345)
+}

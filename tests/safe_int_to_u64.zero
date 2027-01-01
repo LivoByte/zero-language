@@ -1,0 +1,4 @@
+fn main() {
+    var a: int = -1
+    print(a as u64)
+}

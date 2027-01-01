@@ -1,0 +1,32 @@
+import "gui.zero"
+import "words.zero"
+import "random.zero"
+
+fn main() {
+    var win = gui_window_color("Guess the number", 420, 240, rgb(17, 24, 39))
+    var info = gui_label(win, "Type a number from 1 to 100", 30, 25, 360, 34)
+    gui_color(info, rgb(255, 255, 255))
+    var box = gui_input(win, 30, 80, 200, 34)
+    var button = gui_button(win, "Guess", 250, 80, 140, 34)
+    var secret = random(1, 100)
+    var tries = 0
+    while true {
+        var hit = gui_wait(win)
+        if hit == 0 { break }
+        if hit == button or gui_pressed_enter(box) == 1 {
+            var typed = gui_get(box)
+            if text_len(typed) > 0 {
+                var n = text_number(typed)
+                tries += 1
+                if n < secret { gui_set(info, "${n} is too small") }
+                elif n > secret { gui_set(info, "${n} is too big") }
+                else {
+                    gui_set(info, "Yes! It was ${n}. Tries: ${tries}")
+                    secret = random(1, 100)
+                    tries = 0
+                }
+                gui_set(box, "")
+            }
+        }
+    }
+}

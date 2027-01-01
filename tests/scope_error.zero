@@ -1,0 +1,6 @@
+fn main() {
+    if true {
+        var inner = 1
+    }
+    print(inner)
+}

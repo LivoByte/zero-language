@@ -1,0 +1,4 @@
+wrote a.out
+1
+int overflow at line 3
+exit 1

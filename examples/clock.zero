@@ -1,0 +1,7 @@
+import "time.zero"
+
+fn main() {
+    var day = date_today()
+    var now = time_now()
+    print("Today is ${day}, the time is ${now}")
+}

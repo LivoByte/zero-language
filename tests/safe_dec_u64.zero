@@ -1,0 +1,5 @@
+fn main() {
+    var n: u64 = 18446744073709551615
+    var d: dec = n
+    print(d)
+}

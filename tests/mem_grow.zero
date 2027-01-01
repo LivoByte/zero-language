@@ -1,0 +1,14 @@
+fn main() {
+    var keep = new [300]u64
+    var all = new [300][]u64
+    for i in 0..300 {
+        var block = new [131072]u64
+        block[0] = i
+        block[131071] = i * 2
+        all[i] = block
+    }
+    var sum = 0
+    for i in 0..300 { sum += all[i][0] + all[i][131071] }
+    print(sum)
+    print(mem_used() > 300000000)
+}

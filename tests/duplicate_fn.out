@@ -1,0 +1,7 @@
+
+Mistake in your program, line:
+2
+fn f() { }
+What is wrong:
+there are two functions with this name:
+f

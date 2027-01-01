@@ -1,0 +1,7 @@
+
+Mistake in your program, line:
+1
+fn f(a: u64) -> u64 {
+What is wrong:
+this function can reach its end without return:
+f

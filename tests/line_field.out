@@ -1,0 +1,6 @@
+
+Mistake in your program, line:
+4
+    print(a.x)
+What is wrong:
+only a struct has fields

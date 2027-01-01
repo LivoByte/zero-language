@@ -1,0 +1,41 @@
+struct Box {
+    name: str
+    w: u64
+    h: u64
+    next: *Box
+}
+
+fn area(b: *Box) -> u64 { return b.w * b.h }
+
+fn make(name: str, w: u64, h: u64) -> *Box {
+    var b = new Box
+    b.name = name
+    b.w = w
+    b.h = h
+    return b
+}
+
+fn main() {
+    var a = make("small", 2, 3)
+    a.next = make("big", 10, 20)
+    a.next.w += 5
+    print(a.name)
+    print(area(a))
+    print(a.next.name)
+    print(area(a.next))
+    var i = 0
+    while true {
+        i += 1
+        if i == 2 { continue }
+        if i > 4 { break }
+        print(i)
+    }
+    for k in 0..6 {
+        if k < 2 { continue }
+        for j in 0..10 {
+            if j == k { break }
+        }
+        if k == 4 { break }
+        print(k)
+    }
+}

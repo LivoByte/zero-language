@@ -1,0 +1,5 @@
+struct B { items: []u64 }
+fn main() {
+    var b = new B
+    b.items[0] = 1
+}

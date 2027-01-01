@@ -1,0 +1,43 @@
+// Text tools
+fn text_len(s: str) -> u64 { return load64(s as u64) }
+// the part of s that starts at letter "from" and has "count" letters
+fn text_part(s: str, from: u64, count: u64) -> str {
+    var p = s as u64
+    var all = load64(p)
+    var start = from
+    if start > all { start = all }
+    var n = count
+    if n > all - start { n = all - start }
+    var out = alloc(n + 9)
+    store64(out, n)
+    for i in 0..n { store8(out + 8 + i, load8(p + 8 + start + i)) }
+    return out as str
+}
+// the one-letter text for a byte: text_char(65) is "A"
+fn text_char(c: u64) -> str {
+    if c > 255 { throw "text_char: ${c} is not a byte" }
+    var out = alloc(9)
+    store64(out, 1)
+    store8(out + 8, c)
+    return out as str
+}
+fn text_upper(s: str) -> str {
+    var out = text_part(s, 0, text_len(s))
+    var p = out as u64
+    for i in 0..load64(p) {
+        var c = load8(p + 8 + i)
+        if c >= 97 and c <= 122 { store8(p + 8 + i, c - 32) }
+    }
+    return out
+}
+// reads the digits at the start of a text: "42abc" gives 42
+fn text_number(s: str) -> u64 {
+    var p = s as u64
+    var v: u64 = 0
+    for i in 0..load64(p) {
+        var c = load8(p + 8 + i)
+        if c < 48 or c > 57 { return v }
+        v = v * 10 + c - 48
+    }
+    return v
+}

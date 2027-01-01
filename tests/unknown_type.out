@@ -1,0 +1,7 @@
+
+Mistake in your program, line:
+2
+    var x: Foo = 1
+What is wrong:
+there is no type with this name:
+Foo

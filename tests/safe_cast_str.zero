@@ -1,0 +1,4 @@
+fn main() {
+    var s = 12345 as str
+    print(s)
+}

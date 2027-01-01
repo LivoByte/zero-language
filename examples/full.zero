@@ -1,0 +1,29 @@
+// The newer parts of the language
+import "ask.zero"
+import "math.zero"
+
+var title = "Shopping"
+var prices = [2.5, 4.0, 1.25]
+
+fn main() {
+    print(title)
+
+    var total = 0.0
+    for price in prices { total += price }
+    print("total: ${total}")
+
+    var names = ["bread", "milk", "tea"]
+    var want = input("What do you want? ")
+    var found = false
+    for item in names {
+        if item == want { found = true }
+    }
+    if found == 1 { print(yes(want)) } else { print("We do not have that.") }
+
+    var count = input_number("How many? ")
+    print("square: ${power(count, 2)}, root: ${sqrt(count)}")
+    input("Press Enter to close.")
+}
+
+// used above, written below
+fn yes(thing: str) -> str { return "Yes, we have " + thing }

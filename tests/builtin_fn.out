@@ -1,0 +1,7 @@
+
+Mistake in your program, line:
+1
+fn load8(a: u64) { }
+What is wrong:
+this name is built into Zero:
+load8

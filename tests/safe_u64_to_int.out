@@ -1,0 +1,3 @@
+wrote a.out
+this u64 is too large for an int at line 3
+exit 1

@@ -1,0 +1,2 @@
+// Colors, from 0 to 255 for red, green and blue
+fn rgb(r: u64, g: u64, b: u64) -> u64 { return r + g * 256 + b * 65536 }

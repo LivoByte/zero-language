@@ -1,0 +1,6 @@
+
+Mistake in your program, line:
+4
+    if A.x == B.y { }
+What is wrong:
+types do not match

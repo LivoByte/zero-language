@@ -1,0 +1,79 @@
+// A map finds a value by its name:
+//   var ages = map_new()   ages.set("Ann", 30)   print(ages.get("Ann"))
+struct Map {
+    keys: []str,
+    values: []u64,
+    slots: []u64,   // 0 is free, otherwise the entry number plus 1
+    count: u64
+}
+fn map_new() -> Map {
+    var m = new Map
+    m.keys = new [8]str
+    m.values = new [8]u64
+    m.slots = new [16]u64
+    return m
+}
+// where the key is in slots, or the free place where it belongs
+fn Map.place(key: str) -> u64 {
+    var h = 5381
+    for i in 0..len(key) { h = wrap_add(wrap_mul(h, 33), key[i]) }
+    var at = h % len(self.slots)
+    while self.slots[at] != 0 {
+        if self.keys[self.slots[at] - 1] == key { return at }
+        at = (at + 1) % len(self.slots)
+    }
+    return at
+}
+fn Map.index(size: u64) {
+    self.slots = new [size]u64
+    for i in 0..self.count {
+        var at = self.place(self.keys[i])
+        self.slots[at] = i + 1
+    }
+}
+fn Map.set(key: str, value: u64) {
+    var at = self.place(key)
+    if self.slots[at] != 0 {
+        self.values[self.slots[at] - 1] = value
+        return
+    }
+    if self.count == len(self.keys) {
+        var keys = new [self.count * 2]str
+        var values = new [self.count * 2]u64
+        for i in 0..self.count {
+            keys[i] = self.keys[i]
+            values[i] = self.values[i]
+        }
+        self.keys = keys
+        self.values = values
+        self.index(self.count * 4)
+        at = self.place(key)
+    }
+    self.keys[self.count] = key
+    self.values[self.count] = value
+    self.count += 1
+    self.slots[at] = self.count
+}
+fn Map.has(key: str) -> bool { return self.slots[self.place(key)] != 0 }
+// 0 when there is no such key
+fn Map.get(key: str) -> u64 {
+    var found = self.slots[self.place(key)]
+    if found == 0 { return 0 }
+    return self.values[found - 1]
+}
+fn Map.remove(key: str) {
+    var found = self.slots[self.place(key)]
+    if found == 0 { return }
+    for i in found - 1..self.count - 1 {
+        self.keys[i] = self.keys[i + 1]
+        self.values[i] = self.values[i + 1]
+    }
+    self.count -= 1
+    self.index(len(self.slots))
+}
+fn Map.len() -> u64 { return self.count }
+// entries keep the order they were added in
+fn Map.key(i: u64) -> str {
+    if i >= self.count { throw "Map.key: no entry ${i}" }
+    return self.keys[i]
+}

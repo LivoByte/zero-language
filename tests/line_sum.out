@@ -1,0 +1,6 @@
+
+Mistake in your program, line:
+4
+    var c = a + b
+What is wrong:
+types do not match

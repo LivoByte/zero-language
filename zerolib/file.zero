@@ -1,0 +1,32 @@
+// Save and read text files
+fn file_path(name: str) -> u64 {
+    var p = name as u64
+    var out = alloc(load64(p) + 1)
+    for i in 0..load64(p) { store8(out + i, load8(p + 8 + i)) }
+    return out
+}
+// gives 1 when saved, 0 when not
+fn file_save(name: str, content: str) -> u64 {
+    var fd = os_create(file_path(name))
+    if fd >> 63 == 1 { return 0 }
+    var p = content as u64
+    var n = os_write(fd, p + 8, load64(p))
+    os_close(fd)
+    if n != load64(p) { return 0 }
+    return 1
+}
+// gives the text in the file (up to 1 MB), or "" when it cannot be read
+fn file_read(name: str) -> str {
+    var fd = os_open(file_path(name))
+    if fd >> 63 == 1 { return "" }
+    var out = alloc(1048584)
+    var n: u64 = 0
+    while n < 1048576 {
+        var got = os_read(fd, out + 8 + n, 1048576 - n)
+        if got == 0 or got >> 63 == 1 { break }
+        n += got
+    }
+    os_close(fd)
+    store64(out, n)
+    return out as str
+}

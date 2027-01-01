@@ -1,0 +1,31 @@
+import "fast.zero"
+
+fn main() {
+    var b = bytes_new(4)
+    b.set(0, 65)
+    b.set(3, 200)
+    print(b.get(0))
+    print(b.get(3))
+    print(b.len())
+    b.fill(7)
+    print(b.get(2))
+    try { b.get(4) } catch e { print(e) }
+    try { b.set(0, 256) } catch e { print(e) }
+
+    var a = ints_new(5)
+    a[0] = 5
+    a[1] = -2
+    a[2] = 9
+    a[3] = 0
+    a[4] = 3
+    var c = ints_copy(a)
+    ints_sort(a)
+    for x in a { print(x) }
+    print(ints_sum(a))
+    print(c[0])
+    ints_fill(c, -1)
+    print(ints_sum(c))
+
+    var t = timer_start()
+    if t.ms() < 60000 { print("timer ok") }
+}

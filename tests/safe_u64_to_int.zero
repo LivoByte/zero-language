@@ -1,0 +1,4 @@
+fn main() {
+    var a: u64 = 18446744073709551615
+    print(a as int)
+}

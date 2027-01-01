@@ -1,0 +1,5 @@
+fn main() {
+    print("start")
+    var a = new [600000000]u64
+    print(a[0])
+}

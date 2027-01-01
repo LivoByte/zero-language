@@ -1,0 +1,75 @@
+// values kept in registers must survive calls, throw and memory cleaning
+fn busy(n: u64) -> u64 {
+    var a = 1
+    var b = 2
+    var c = 3
+    var d = 4
+    var e = 5
+    var f = 6
+    for i in 0..n {
+        a += 1
+        b += 2
+        c += 3
+        d += 4
+        e += 5
+        f += 6
+    }
+    return a + b + c + d + e + f
+}
+fn boom(n: u64) {
+    var x = n
+    var y = n
+    for i in 0..3 {
+        x += 1
+        y += x
+    }
+    throw "boom"
+}
+fn guarded() -> u64 {
+    try { boom(100) } catch e { print(e) }
+    return 7
+}
+fn caller() -> u64 {
+    var keep = 0
+    var other = 1000
+    for i in 0..3 {
+        keep += guarded()
+        other += 1
+    }
+    return keep + other
+}
+fn cleaned() {
+    var t = "kept " + "alive"
+    for i in 0..3 {
+        mem_clean()
+        var junk = "junk " + "${i}"
+        print(t)
+    }
+}
+fn fib(n: u64) -> u64 {
+    if n < 2 { return n }
+    return fib(n - 1) + fib(n - 2)
+}
+fn eight(a: u64, b: u64, c: u64, d: u64, e: u64, f: u64, g: u64, h: u64) -> u64 {
+    var total = 0
+    for i in 0..3 { total += a + b + c + d + e + f + g + h }
+    return total
+}
+fn rest(n: u64) -> u64 { return n % 7 }
+
+fn main() {
+    print(busy(10))
+    print(caller())
+    cleaned()
+    print(fib(15))
+    print(eight(1, 2, 3, 4, 5, 6, 7, 8))
+    // % by a number: both the short way and the usual division
+    print(rest(0))
+    print(rest(13))
+    print(rest(4294967295))
+    print(rest(4294967296))
+    print(rest(10000000000))
+    print(4294967295 % 10)
+    var neg: int = -15
+    print(neg % 7)
+}

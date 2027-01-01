@@ -1,0 +1,4 @@
+wrote a.out
+9223372036854775807
+int overflow at line 4
+exit 1

@@ -1,0 +1,31 @@
+// Ask the person something in the black window
+import "words.zero"
+
+// shows the question and gives back the line that was typed
+fn input(question: str) -> str {
+    var q = question as u64
+    os_write(1, q + 8, load64(q))
+    var out = alloc(1032)
+    var one = alloc(1)
+    var n: u64 = 0
+    while n < 1024 {
+        var got = os_read(0, one, 1)
+        if got == 0 or got >> 63 == 1 { break }
+        var c = load8(one)
+        if c == 10 { break }
+        if c != 13 {
+            store8(out + 8 + n, c)
+            n += 1
+        }
+    }
+    store64(out, n)
+    return out as str
+}
+// asks for a whole number; a minus sign in front is allowed
+fn input_number(question: str) -> int {
+    var answer = input(question)
+    if text_len(answer) > 0 {
+        if answer[0] == '-' { return 0 - (text_number(text_part(answer, 1, text_len(answer))) as int) }
+    }
+    return text_number(answer) as int
+}

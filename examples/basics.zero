@@ -1,0 +1,21 @@
+import "list.zero"
+import "words.zero"
+import "file.zero"
+
+fn main() {
+    var numbers = list_new()
+    for i in 0..100 { list_add(numbers, i * i) }
+    var count = list_len(numbers)
+    var last = list_get(numbers, 99)
+    print("${count} numbers, the last is ${last}")
+
+    var saved = file_save("note.txt", "hello from zero")
+    var note = file_read("note.txt")
+    var loud = text_upper(note)
+    print("saved: ${saved}")
+    print(loud)
+    var missing = file_read("no-such-file.txt")
+    var n = text_len(missing)
+    var year = text_number("2027!")
+    print("missing file length ${n}, number ${year}")
+}

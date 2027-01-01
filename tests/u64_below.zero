@@ -1,0 +1,6 @@
+fn main() {
+    var a = 0
+    print("start")
+    a -= 1
+    print(a)
+}

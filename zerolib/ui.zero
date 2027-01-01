@@ -1,0 +1,340 @@
+// Ready-made app controls that place themselves from top to bottom.
+// Built on gui.zero. Windows only.
+import "gui.zero"
+import "file.zero"
+import "words.zero"
+
+var ui_win: u64 = 0
+var ui_y: u64 = 20         // where the next control goes
+var ui_width: u64 = 0      // usable width
+var ui_ink: u64 = 0        // text color
+var ui_panel: u64 = 0      // color of secondary buttons and rows
+var ui_accent: u64 = 0     // color of main buttons
+
+fn ui_window(title: str, w: u64, h: u64, dark: bool) -> u64 {
+    var back = rgb(243, 244, 246)
+    ui_ink = rgb(17, 24, 39)
+    ui_panel = rgb(255, 255, 255)
+    ui_accent = rgb(37, 99, 235)
+    if dark {
+        back = rgb(17, 24, 39)
+        ui_ink = rgb(243, 244, 246)
+        ui_panel = rgb(31, 41, 55)
+    }
+    ui_width = w - 60
+    ui_win = gui_window_color(title, w, h, back)
+    return ui_win
+}
+fn ui_label_at(text: str, x: u64, y: u64, w: u64, h: u64) -> u64 {
+    var item = gui_label(ui_win, text, x, y, w, h)
+    gui_color(item, ui_ink)
+    return item
+}
+fn ui_title(text: str) -> u64 {
+    var item = ui_label_at(text, 20, ui_y, ui_width, 40)
+    gui_text_size(item, 26)
+    gui_bold(item)
+    gui_grow_wide(item)
+    ui_y += 52
+    return item
+}
+fn ui_text(text: str) -> u64 {
+    var item = ui_label_at(text, 20, ui_y, ui_width, 26)
+    gui_grow_wide(item)
+    ui_y += 34
+    return item
+}
+fn ui_button(text: str) -> u64 {
+    var item = gui_button(ui_win, text, 20, ui_y, ui_width, 38)
+    gui_background(item, ui_accent)
+    gui_grow_wide(item)
+    ui_y += 48
+    return item
+}
+// a text box with a button beside it
+struct Entry { box: u64, button: u64 }
+fn ui_entry(label: str) -> Entry {
+    var e = new Entry
+    e.box = gui_input(ui_win, 20, ui_y, ui_width - 110, 34)
+    e.button = gui_button(ui_win, label, ui_width - 80, ui_y, 100, 34)
+    gui_background(e.button, ui_accent)
+    gui_grow_wide(e.box)
+    gui_stick_right(e.button)
+    ui_y += 46
+    return e
+}
+// true when the button was clicked or Enter was pressed in the box
+fn Entry.used(hit: u64) -> bool {
+    return hit == self.button or gui_pressed_enter(self.box) == 1
+}
+fn Entry.text() -> str { return gui_get(self.box) }
+fn Entry.clear() { gui_set(self.box, "") }
+
+struct Check { mark: u64, label: u64, on: u64 }
+fn ui_check(text: str) -> Check {
+    var c = new Check
+    c.mark = gui_button(ui_win, "", 20, ui_y, 26, 26)
+    gui_background(c.mark, ui_panel)
+    gui_color(c.mark, ui_ink)
+    gui_round(c.mark, 5)
+    c.label = ui_label_at(text, 56, ui_y, ui_width - 36, 26)
+    gui_grow_wide(c.label)
+    ui_y += 38
+    return c
+}
+fn Check.set(on: u64) {
+    self.on = on
+    if on == 1 {
+        gui_set(self.mark, "X")
+        gui_background(self.mark, ui_accent)
+    } else {
+        gui_set(self.mark, "")
+        gui_background(self.mark, ui_panel)
+    }
+}
+// true when this click changed it
+fn Check.clicked(hit: u64) -> bool {
+    if hit != self.mark and hit != self.label { return false }
+    self.set(1 - self.on)
+    return true
+}
+
+// a scrolling list of up to 500 lines; picked is 500 when nothing is
+struct List {
+    rows: []u64, items: []str,
+    count: u64, top: u64, picked: u64, shown: u64,
+    up: u64, down: u64
+}
+fn ui_list(shown: u64) -> List {
+    var l = new List
+    l.rows = new [20]u64
+    l.items = new [500]str
+    l.shown = shown
+    if shown > 20 { l.shown = 20 }
+    l.picked = 500
+    for i in 0..l.shown {
+        l.rows[i] = gui_button(ui_win, "", 20, ui_y, ui_width, 30)
+        gui_background(l.rows[i], ui_panel)
+        gui_color(l.rows[i], ui_ink)
+        gui_grow_wide(l.rows[i])
+        ui_y += 34
+    }
+    l.up = gui_button(ui_win, "Up", 20, ui_y, 90, 30)
+    l.down = gui_button(ui_win, "Down", 120, ui_y, 90, 30)
+    gui_background(l.up, ui_panel)
+    gui_color(l.up, ui_ink)
+    gui_background(l.down, ui_panel)
+    gui_color(l.down, ui_ink)
+    ui_y += 42
+    return l
+}
+fn List.draw() {
+    for i in 0..self.shown {
+        var at = self.top + i
+        var row = self.rows[i]
+        var back = ui_panel
+        var ink = ui_ink
+        if at == self.picked {
+            back = ui_accent
+            ink = rgb(255, 255, 255)
+        }
+        if at < self.count { gui_set(row, self.items[at]) }
+        else { gui_set(row, "") }
+        gui_background(row, back)
+        gui_color(row, ink)
+    }
+}
+fn List.add(text: str) {
+    if self.count >= 500 { return }
+    self.items[self.count] = text
+    self.count += 1
+    if self.count > self.shown { self.top = self.count - self.shown }
+    self.draw()
+}
+fn List.remove_picked() {
+    if self.picked >= self.count { return }
+    for i in self.picked..self.count - 1 { self.items[i] = self.items[i + 1] }
+    self.count -= 1
+    self.picked = 500
+    if self.top > 0 and self.top + self.shown > self.count { self.top -= 1 }
+    self.draw()
+}
+fn List.clicked(hit: u64) -> bool {
+    if gui_wheel != 0 {
+        if gui_wheel == 1 and self.top > 0 { self.top -= 1 }
+        if gui_wheel == 2 and self.top + self.shown < self.count { self.top += 1 }
+        self.draw()
+        return true
+    }
+    if hit == self.up or hit == self.down {
+        if self.count == 0 { return true }
+        if self.picked >= self.count { self.picked = self.top }
+        elif hit == self.up {
+            if self.picked > 0 { self.picked -= 1 }
+        } elif self.picked + 1 < self.count { self.picked += 1 }
+        // scroll so the picked line stays on screen
+        if self.picked < self.top { self.top = self.picked }
+        if self.picked >= self.top + self.shown { self.top = self.picked + 1 - self.shown }
+    } else {
+        var found = false
+        for i in 0..self.shown {
+            if hit == self.rows[i] and self.top + i < self.count {
+                self.picked = self.top + i
+                found = true
+            }
+        }
+        if not found { return false }
+    }
+    self.draw()
+    return true
+}
+
+// keep a list in a file, one line each
+fn List.save(file: str) {
+    var all = ""
+    for i in 0..self.count { all = all + self.items[i] + "\n" }
+    file_save(file, all)
+}
+fn List.load(file: str) {
+    var all = file_read(file)
+    var p = all as u64
+    var start: u64 = 0
+    for i in 0..text_len(all) {
+        if load8(p + 8 + i) == 10 {
+            self.add(text_part(all, start, i - start))
+            start = i + 1
+        }
+    }
+}
+
+// a small window with Yes and No; true means Yes
+fn ui_ask(title: str, question: str) -> bool {
+    var pop = gui_make("ZeroWindow", title, 281542656, gui_box(260, 260, 360, 170), 0)
+    var text = gui_label(pop, question, 20, 20, 305, 30)
+    gui_color(text, ui_ink)
+    var yes = gui_button(pop, "Yes", 120, 75, 95, 36)
+    var no = gui_button(pop, "No", 230, 75, 95, 36)
+    gui_background(yes, ui_accent)
+    var msg = alloc(64)
+    var get = new [12]u64
+    get[0] = msg
+    var send = new [12]u64
+    send[0] = msg
+    var answer = false
+    var open = true
+    while open {
+        win_api(1, get)
+        var hit = load64(msg)
+        var what = load8(msg + 8) + load8(msg + 9) * 256
+        gui_watch_mouse()
+        win_api(2, send)
+        win_api(3, send)
+        if what == 514 and (hit == yes or hit == no) {
+            answer = hit == yes
+            open = false
+        }
+        // closed with the X button
+        if load8_of(gui_call(4, pop, 0, 0)) == 0 or load8_of(gui_call(4, ui_win, 0, 0)) == 0 { open = false }
+    }
+    gui_call(12, pop, 16, 0)  // ask it to close
+    return answer
+}
+
+// a dropdown box
+struct Choice { box: u64 }
+fn ui_choice() -> Choice {
+    var c = new Choice
+    c.box = gui_make("COMBOBOX", "", 1344274435, gui_box(20, ui_y, ui_width, 200), ui_win)
+    var style = alloc(96)
+    store64(style + 64, 18)
+    store64(style + 72, 400)
+    store64(style + 80, "Segoe UI" as u64)
+    gui_call(12, c.box, 48, gui_font(style))
+    gui_grow_wide(c.box)
+    ui_y += 46
+    return c
+}
+fn Choice.add(text: str) {
+    gui_call(12, self.box, 323, 0)
+    var a = new [12]u64
+    a[0] = self.box
+    a[1] = 323
+    a[3] = text as u64 + 8
+    win_api(12, a)
+}
+fn Choice.pick(i: u64) { gui_call(12, self.box, 334, i) }
+// which line is picked, counting from 0
+fn Choice.picked() -> u64 { return gui_call(12, self.box, 327, 0) % 4294967296 }
+
+// tabs: pages that share the same space
+struct Tabs {
+    buttons: []u64, first: []u64, last: []u64,
+    count: u64, top: u64, bottom: u64, open: u64
+}
+fn ui_tabs(names: []str, count: u64) -> Tabs {
+    var t = new Tabs
+    t.buttons = new [6]u64
+    t.first = new [6]u64
+    t.last = new [6]u64
+    t.count = count
+    if count > 6 { t.count = 6 }
+    var wide = ui_width / t.count
+    for i in 0..t.count { t.buttons[i] = gui_button(ui_win, names[i], 20 + i * wide, ui_y, wide - 6, 32) }
+    ui_y += 46
+    t.top = ui_y
+    t.bottom = ui_y
+    return t
+}
+// make the controls of page i between begin(i) and end(i)
+fn Tabs.begin(i: u64) {
+    ui_y = self.top
+    self.first[i] = gui_places
+}
+fn Tabs.end(i: u64) {
+    self.last[i] = gui_places
+    if ui_y > self.bottom { self.bottom = ui_y }
+    ui_y = self.bottom
+}
+// hidden controls are parked far to the right
+fn ui_park(place: u64, hide: bool) {
+    var x = load64(place + 16)
+    if hide and x < 20000 { x += 20000 }
+    elif not hide and x >= 20000 { x -= 20000 }
+    else { return }
+    store64(place + 16, x)
+    var how = load64(place + 48)
+    var a = new [12]u64
+    a[0] = load64(place + 8)
+    for i in 0..4 { a[1 + i] = load64(place + 16 + i * 8) }
+    var more: u64 = 0
+    if gui_now_w > gui_base_w { more = gui_now_w - gui_base_w }
+    if how / 4 % 2 == 1 { a[1] += more }
+    if how % 2 == 1 { a[3] += more }
+    a[5] = 1
+    win_api(148, a)
+}
+fn Tabs.show(page: u64) {
+    self.open = page
+    for i in 0..self.count {
+        var place = self.last[i]
+        while place != self.first[i] {
+            ui_park(place, i != page)
+            place = load64(place)
+        }
+        if i == page { gui_background(self.buttons[i], ui_accent) }
+        else {
+            gui_background(self.buttons[i], ui_panel)
+        }
+        if i == page { gui_color(self.buttons[i], rgb(255, 255, 255)) }
+        else { gui_color(self.buttons[i], ui_ink) }
+    }
+}
+fn Tabs.clicked(hit: u64) -> bool {
+    for i in 0..self.count {
+        if hit == self.buttons[i] {
+            self.show(i)
+            return true
+        }
+    }
+    return false
+}

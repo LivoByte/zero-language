@@ -1,0 +1,18 @@
+fn main() {
+    var x = 1
+    if x == 1 {
+        var x = 2
+        print(x)
+    }
+    print(x)
+    for i in 0..2 { var y = i print(y) }
+    for i in 0..2 { var y = "a" print(y) }
+    var n = 0
+    while n < 70 {
+        var z = n
+        n += 1
+    }
+    for k in [5, 6] { print(k) }
+    var k = 9
+    print(k)
+}

@@ -1,0 +1,9 @@
+// Random numbers for games. Not for passwords or anything secret.
+var random_state: u64 = 0
+
+// a number from low to high, both included
+fn random(low: u64, high: u64) -> u64 {
+    if random_state == 0 { random_state = cpu_ticks() % 2147483647 + 1 }
+    random_state = random_state * 48271 % 2147483647
+    return low + random_state % (high - low + 1)
+}

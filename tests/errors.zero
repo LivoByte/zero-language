@@ -1,0 +1,26 @@
+fn check(n: u64) -> u64 {
+    if n > 2 { throw "too big: ${n}" }
+    return n
+}
+fn safe(n: u64) -> u64 {
+    try {
+        return check(n)
+    } catch e {
+        print(e)
+    }
+    return 0
+}
+fn main() {
+    print(safe(1))
+    print(safe(9))
+    for i in 0..10 {
+        try {
+            if i == 1 { continue }
+            if i == 4 { break }
+            try { print(check(i)) } catch e { print("inner " + e) throw "outer" }
+        } catch e { print(e) }
+    }
+    try { safe(2) throw "a" } catch e { print(e) }
+    check(5)
+    print("not reached")
+}

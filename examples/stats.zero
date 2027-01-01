@@ -1,0 +1,17 @@
+// functions on arrays, used by arrays.zero
+fn total(a: []u64) -> u64 {
+    var sum = 0
+    for i in 0..len(a) { sum += a[i] }
+    return sum
+}
+fn sort(a: []u64) {
+    for i in 0..len(a) {
+        for j in 0..len(a) - 1 - i {
+            if a[j] > a[j + 1] {
+                var t = a[j]
+                a[j] = a[j + 1]
+                a[j + 1] = t
+            }
+        }
+    }
+}

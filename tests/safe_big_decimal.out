@@ -1,0 +1,6 @@
+
+Mistake in your program, line:
+2
+    var a = 9999999999999999.5
+What is wrong:
+this decimal is too large

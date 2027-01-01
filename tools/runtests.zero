@@ -1,0 +1,210 @@
+// Runs the tests (Linux). Start it with: sh test.sh
+// For every tests/NAME.zero the compiler output, the program output and
+// "exit N" must match tests/NAME.out. The compiler must also exit with 0
+// exactly when it wrote a program.
+import "file.zero"
+import "list.zero"
+import "words.zero"
+
+var project = ""
+var compiler = ""
+var work = ""
+var passed: u64 = 0
+var failures: u64 = 0
+
+fn check(good: bool, what: str) {
+    if good { passed += 1 }
+    else {
+        failures += 1
+        print("FAIL " + what)
+    }
+}
+
+// ---------- the system ----------
+fn cstr(s: str) -> u64 { return file_path(s) }
+// an array of C strings that ends with 0
+fn string_array(items: Texts) -> u64 {
+    var a = new [items.len() + 1]u64
+    for i in 0..items.len() { a[i] = cstr(items.get(i)) }
+    return a as u64
+}
+fn open_onto(path: str, flags: u64, fd: u64) {
+    var got = os_call(2, cstr(path), flags, 420)
+    os_call(33, got, fd, 0)
+}
+// runs a program in `folder` with its output added to `log`, gives the exit code
+fn run(args: Texts, folder: str, log: str) -> u64 {
+    var env = texts_new()
+    env.add("HOME=${work}/home")
+    env.add("PATH=/usr/bin:/bin")
+    var path = cstr(args.get(0))
+    var argv = string_array(args)
+    var envp = string_array(env)
+    var child = os_call(57, 0, 0, 0)
+    if child == 0 {
+        os_call(80, cstr(folder), 0, 0)
+        open_onto("/dev/null", 0, 0)
+        open_onto(log, 1089, 1)     // write, create, append
+        os_call(33, 1, 2, 0)
+        os_call(59, path, argv, envp)
+        os_call(60, 127, 0, 0)
+    }
+    var status = new [1]u64
+    os_call(61, child, status as u64, 0)
+    var s = status[0]
+    if (s & 127) != 0 { return 128 + (s & 127) }
+    return (s >> 8) & 255
+}
+fn command(a: str, b: str, c: str) -> Texts {
+    var t = texts_new()
+    t.add(a)
+    if b != "" { t.add(b) }
+    if c != "" { t.add(c) }
+    return t
+}
+fn make_folder(path: str) { os_call(83, cstr(path), 493, 0) }
+fn exists(path: str) -> bool { return os_call(21, cstr(path), 0, 0) == 0 }
+fn remove(path: str) { run(command("/bin/rm", "-rf", path), "/", "/dev/null") }
+fn copy(from: str, to: str) { file_save(to, file_read(from)) }
+// the names in a folder that end in .zero
+fn zero_files(folder: str) -> Texts {
+    var names = texts_new()
+    var fd = os_open(cstr(folder))
+    var buf = alloc(4096)
+    while true {
+        var n = os_call(217, fd, buf, 4096)
+        if n == 0 or n >> 63 == 1 { break }
+        var at: u64 = 0
+        while at < n {
+            var p = buf + at + 19
+            var name = ""
+            while load8(p) != 0 {
+                name += text_char(load8(p))
+                p += 1
+            }
+            if len(name) > 5 {
+                if text_part(name, len(name) - 5, 5) == ".zero" { names.add(name) }
+            }
+            at += load8(buf + at + 16) + load8(buf + at + 17) * 256
+        }
+    }
+    os_close(fd)
+    return names
+}
+// a fresh folder with the libraries and input.zero made from `source`
+fn prepare(source: str) -> str {
+    var d = work + "/case"
+    remove(d)
+    make_folder(d)
+    make_folder(d + "/zerolib")
+    var libs = zero_files(project + "/zerolib")
+    for i in 0..libs.len() { copy("${project}/zerolib/${libs.get(i)}", "${d}/zerolib/${libs.get(i)}") }
+    file_save(d + "/input.zero", source)
+    return d
+}
+
+// ---------- the tests ----------
+fn language_tests() {
+    var tests = zero_files(project + "/tests")
+    for i in 0..tests.len() {
+        var file = tests.get(i)
+        var name = text_part(file, 0, len(file) - 5)
+        var d = prepare(file_read("${project}/tests/${file}"))
+        for k in 0..tests.len() { copy("${project}/tests/${tests.get(k)}", "${d}/${tests.get(k)}") }
+        var code = run(command(compiler, "", ""), d, d + "/got")
+        var made = exists(d + "/a.out")
+        if made {
+            var ended = run(command(d + "/a.out", "", ""), d, d + "/got")
+            file_save(d + "/got", file_read(d + "/got") + "exit ${ended}\n")
+        }
+        var got = file_read(d + "/got")
+        var want = file_read("${project}/tests/${name}.out")
+        check(got == want, "${name}: wrong output:\n${got}")
+        check(made == (code == 0), "${name}: compiler exit code ${code}")
+    }
+}
+fn compiler_tests() {
+    var d = prepare("")
+    check(run(command(compiler, "", ""), d, d + "/got") != 0, "empty program must fail")
+    remove(d + "/input.zero")
+    check(run(command(compiler, "", ""), d, d + "/got") != 0, "no input.zero must fail")
+    var line = "// a comment line to make the file very large, over and over\n"
+    var big = line
+    for i in 0..10 { big += big }
+    var source = "fn main() { }\n"
+    while len(source) < 2000000 { source += big }
+    d = prepare("")
+    file_save(d + "/input.zero", source)
+    check(run(command(compiler, "", ""), d, d + "/got") != 0, "too large a program file must fail")
+}
+// zero.sh, installed the way install.sh does it
+fn script_tests() {
+    var home = work + "/home"
+    var d = work + "/scripts"
+    make_folder(home)
+    make_folder(d)
+    // install the compiler being tested, not whatever is in bin/
+    check(run(command("/bin/sh", project + "/install.sh", ""), d, d + "/log") == 0, "install.sh")
+    copy(compiler, home + "/.local/share/zero/zc")
+    var zero = home + "/.local/bin/zero"
+    var program = "fn main() { print(1) }\n"
+    var bad = command("noending", "notes.txt", ".zero")
+    bad.add("program.zero.bak")
+    for i in 0..bad.len() {
+        var file = "${d}/${bad.get(i)}"
+        file_save(file, program)
+        check(run(command(zero, bad.get(i), ""), d, d + "/log") != 0, "zero.sh must refuse ${bad.get(i)}")
+        check(file_read(file) == program, "zero.sh changed ${bad.get(i)}")
+    }
+    file_save(d + "/good.zero", program)
+    check(run(command(zero, "good.zero", ""), d, d + "/log") == 0, "zero.sh good.zero")
+    check(exists(d + "/good"), "zero.sh made no program")
+    file_save(d + "/wrong.zero", "fn main() { print(nothing) }\n")
+    check(run(command(zero, "wrong.zero", ""), d, d + "/log") != 0, "zero.sh must fail on a mistake")
+    check(not exists(d + "/wrong"), "zero.sh made a program from a mistake")
+    check(run(command(zero, "missing.zero", ""), d, d + "/log") != 0, "zero.sh must fail on a missing file")
+}
+// every example builds
+fn example_tests() {
+    var examples = zero_files(project + "/examples")
+    for i in 0..examples.len() {
+        var file = examples.get(i)
+        if file == "stats.zero" { continue }    // a library used by another example
+        var source = file_read("${project}/examples/${file}")
+        // these use a window or the Windows clock
+        if file == "window.zero" or file == "guess.zero" or file == "todo.zero" or file == "clock.zero" {
+            source = "target windows\n" + source
+        }
+        var d = prepare(source)
+        for k in 0..examples.len() { copy("${project}/examples/${examples.get(k)}", "${d}/${examples.get(k)}") }
+        check(run(command(compiler, "", ""), d, d + "/got") == 0, "example ${file}:\n${file_read(d + "/got")}")
+    }
+}
+// stage 2 and stage 3 of the compiler must be the same
+fn build_check() {
+    var d = prepare(file_read(project + "/src/zc.zero"))
+    var log = d + "/got"
+    check(run(command(compiler, "", ""), d, log) == 0, "stage 1")
+    os_call(82, cstr(d + "/a.out"), cstr(d + "/s1"), 0)
+    check(run(command(d + "/s1", "", ""), d, log) == 0, "stage 2")
+    os_call(82, cstr(d + "/a.out"), cstr(d + "/s2"), 0)
+    check(run(command(d + "/s2", "", ""), d, log) == 0, "stage 3")
+    var second = file_read(d + "/s2")
+    check(len(second) > 0 and second == file_read(d + "/a.out"), "stage 2 and stage 3 differ")
+}
+
+fn main() {
+    project = file_read("project.txt")
+    compiler = file_read("compiler.txt")
+    work = "/tmp/zerotest-${os_call(39, 0, 0, 0)}"
+    remove(work)
+    make_folder(work)
+    language_tests()
+    compiler_tests()
+    script_tests()
+    example_tests()
+    build_check()
+    remove(work)
+    print("${passed} checks passed, ${failures} failed")
+    if failures != 0 { os_call(60, 1, 0, 0) }
+}

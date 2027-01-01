@@ -1,0 +1,68 @@
+// Make a web page from Zero. web_start, add things, then web_save.
+import "color.zero"
+var web_page: u64 = 0
+
+fn web_add(s: str) {
+    var old = web_page as str
+    web_page = (old + s) as u64
+}
+// so that < > & and quotes show as text and cannot break the page
+fn web_safe(s: str) -> str {
+    var p = s as u64
+    var out = ""
+    for i in 0..load64(p) {
+        var c = load8(p + 8 + i)
+        if c == 60 { out = out + "&lt;" }
+        elif c == 62 { out = out + "&gt;" }
+        elif c == 38 { out = out + "&amp;" }
+        elif c == 34 { out = out + "&quot;" }
+        else {
+            var one = alloc(16)
+            store64(one, 1)
+            store8(one + 8, c)
+            out = out + (one as str)
+        }
+    }
+    return out
+}
+fn web_start(title: str) {
+    web_page = "" as u64
+    web_add("<!doctype html>\n<html><head><meta charset=\"utf-8\">\n")
+    web_add("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
+    web_add("<title>" + web_safe(title) + "</title>\n")
+    web_add("<style>body{font-family:sans-serif;padding:40px}.box{border-radius:16px;padding:24px;max-width:420px}</style>\n</head><body>\n")
+}
+// turns a color into the form a browser reads
+fn web_hex(color: u64) -> str {
+    var s = alloc(16)
+    store64(s, 7)
+    store8(s + 8, 35)
+    var c = color
+    for k in 0..3 {
+        var v = c % 256
+        c = c / 256
+        var high = v / 16
+        var low = v % 16
+        if high < 10 { store8(s + 9 + k * 2, 48 + high) } else { store8(s + 9 + k * 2, 87 + high) }
+        if low < 10 { store8(s + 10 + k * 2, 48 + low) } else { store8(s + 10 + k * 2, 87 + low) }
+    }
+    return s as str
+}
+fn web_background(color: u64) { web_add("<style>body{background:" + web_hex(color) + "}</style>\n") }
+fn web_text_color(color: u64) { web_add("<style>body,a{color:" + web_hex(color) + "}</style>\n") }
+fn web_heading(text: str) { web_add("<h1>" + web_safe(text) + "</h1>\n") }
+fn web_text(text: str) { web_add("<p>" + web_safe(text) + "</p>\n") }
+fn web_link(text: str, url: str) {
+    web_add("<p><a href=\"" + web_safe(url) + "\">" + web_safe(text) + "</a></p>\n")
+}
+fn web_box(color: u64) { web_add("<div class=\"box\" style=\"background:" + web_hex(color) + "\">\n") }
+fn web_end_box() { web_add("</div>\n") }
+fn web_save(file: str) {
+    web_add("</body></html>\n")
+    var f = file as u64
+    var path = alloc(load64(f) + 1)
+    for i in 0..load64(f) { store8(path + i, load8(f + 8 + i)) }
+    var fd = os_create(path)
+    os_write(fd, web_page + 8, load64(web_page))
+    os_close(fd)
+}

@@ -1,0 +1,14 @@
+import "web.zero"
+
+fn main() {
+    web_start("My Zero site")
+    web_background(rgb(17, 24, 39))
+    web_text_color(rgb(255, 255, 255))
+    web_box(rgb(31, 41, 55))
+    web_heading("Hello from Zero")
+    web_text("This page was made by a Zero program.")
+    web_link("Go to Wikipedia", "https://www.wikipedia.org")
+    web_end_box()
+    web_save("site.html")
+    print("made site.html")
+}

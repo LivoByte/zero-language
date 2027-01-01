@@ -1,0 +1,7 @@
+
+Mistake in your program, line:
+5
+    print(inner)
+What is wrong:
+there is no variable with this name:
+inner

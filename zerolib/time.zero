@@ -1,0 +1,27 @@
+// Today's date and the time on your PC (Windows only)
+// parts: 0 year, 1 month, 2 weekday (0 is Sunday), 3 day, 4 hour, 5 minute, 6 second
+fn time_part(which: u64) -> u64 {
+    var now = alloc(16)
+    var a = new [12]u64
+    a[0] = now
+    win_api(139, a)
+    return load8(now + which * 2) + load8(now + which * 2 + 1) * 256
+}
+// 5 becomes "05"
+fn two_digits(n: u64) -> str {
+    if n < 10 { return "0${n}" }
+    return "${n}"
+}
+// like 2027-01-31
+fn date_today() -> str {
+    var y = time_part(0)
+    var m = two_digits(time_part(1))
+    var d = two_digits(time_part(3))
+    return "${y}-${m}-${d}"
+}
+// like 14:05
+fn time_now() -> str {
+    var h = two_digits(time_part(4))
+    var m = two_digits(time_part(5))
+    return "${h}:${m}"
+}

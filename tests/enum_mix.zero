@@ -1,0 +1,5 @@
+enum A { x }
+enum B { y }
+fn main() {
+    if A.x == B.y { }
+}

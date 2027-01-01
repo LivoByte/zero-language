@@ -1,0 +1,6 @@
+
+Mistake in your program, line:
+2
+    var a: int = 18446744073709551615
+What is wrong:
+this number is too large for an int or a dec

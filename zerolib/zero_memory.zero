@@ -1,0 +1,170 @@
+// Memory that cleans itself. Every program gets this file automatically.
+// Anything still reachable from a variable is kept; the rest is used again.
+// Memory is in 16-byte steps. Each block starts with [size in steps][link].
+// One byte per step says what starts there: 0 nothing, 1 used, 2 kept, 3 free.
+//   6291456 holds where the stack begins
+//   6295472 the end of the used area, 6295480 the free blocks,
+//   6295488 how much was handed out since the last cleaning
+//   6295512 how far memory has been asked for, 6295520 bytes alive at last cleaning
+//   536870912 the table of bytes, 1073741824 the first block.
+// Both grow 64 MB at a time, up to 4 GB of blocks.
+
+fn __state(at: u64) -> u64 { return load8(536870912 + (at - 1073741824) / 16) }
+fn __set_state(at: u64, v: u64) { store8(536870912 + (at - 1073741824) / 16, v) }
+
+// if v points into a used block, keep that block and remember to look inside it
+fn __keep(v: u64, todo: u64) -> u64 {
+    if v < 1073741824 or v >= load64(6295472) { return todo }
+    var b = v - v % 16
+    while __state(b) == 0 { b -= 16 }
+    if __state(b) != 1 { return todo }
+    if v < b + 16 or v >= b + load64(b) * 16 { return todo }
+    __set_state(b, 2)
+    store64(b + 8, todo)
+    return b
+}
+
+fn mem_clean() {
+    var top = load64(6295472)
+    if top == 0 { return }
+    var todo: u64 = 0
+    // the variables in use: first the stack, then the globals
+    var p = __sp()
+    var end = load64(6291456)
+    while p < end {
+        todo = __keep(load64(p), todo)
+        p += 8
+    }
+    p = 6291464
+    while p < 6295464 {
+        todo = __keep(load64(p), todo)
+        p += 8
+    }
+    // then everything those point to
+    while todo != 0 {
+        var b = todo
+        todo = load64(b + 8)
+        var q = b + 16
+        var stop = b + load64(b) * 16
+        while q < stop {
+            todo = __keep(load64(q), todo)
+            q += 8
+        }
+    }
+    // free the rest and join free neighbours
+    var head: u64 = 0
+    var alive: u64 = 0
+    var last: u64 = 0
+    var before: u64 = 0
+    var b: u64 = 1073741824
+    while b < top {
+        var steps = load64(b)
+        if __state(b) == 2 {
+            alive += steps * 16
+            __set_state(b, 1)
+            last = 0
+        } elif last != 0 {
+            store64(last, load64(last) + steps)
+            __set_state(b, 0)
+        } else {
+            __set_state(b, 3)
+            before = head
+            store64(b + 8, head)
+            head = b
+            last = b
+        }
+        b += steps * 16
+    }
+    // a free block at the very end goes back to the unused area
+    if last != 0 {
+        head = before
+        __set_state(last, 0)
+        store64(6295472, last)
+    }
+    store64(6295480, head)
+    store64(6295488, 0)
+    store64(6295520, alive)
+}
+
+// asks the system for memory until `need` is covered
+fn __grow(need: u64) -> bool {
+    var have = load64(6295512)
+    if have == 0 { have = 1073741824 }
+    while have < need {
+        if have >= 5368709120 { return false }
+        if __map(have, 67108864) == 0 { return false }
+        if __map(536870912 + (have - 1073741824) / 16, 4194304) == 0 { return false }
+        have += 67108864
+        store64(6295512, have)
+    }
+    return true
+}
+
+// takes a block of this many steps, or gives 0 when there is no room
+fn __take(steps: u64) -> u64 {
+    var prev: u64 = 0
+    var b = load64(6295480)
+    while b != 0 {
+        var have = load64(b)
+        if have >= steps {
+            var next = load64(b + 8)
+            if have >= steps + 2 {
+                var rest = b + steps * 16
+                store64(rest, have - steps)
+                store64(rest + 8, next)
+                __set_state(rest, 3)
+                store64(b, steps)
+                next = rest
+            }
+            if prev == 0 { store64(6295480, next) } else { store64(prev + 8, next) }
+            return b
+        }
+        prev = b
+        b = load64(b + 8)
+    }
+    var top = load64(6295472)
+    if steps > (5368709120 - top) / 16 { return 0 }
+    if not __grow(top + steps * 16) { return 0 }
+    store64(6295472, top + steps * 16)
+    store64(top, steps)
+    return top
+}
+
+fn alloc(n: u64) -> u64 {
+    if load64(6295472) == 0 { store64(6295472, 1073741824) }
+    if n > 4000000000 { __no_memory() }
+    var steps = n / 16 + 2
+    // clean after as much new memory as was alive last time, at least 8 MB
+    if load64(6295488) > 8388608 and load64(6295488) > load64(6295520) { mem_clean() }
+    var b = __take(steps)
+    if b == 0 {
+        mem_clean()
+        b = __take(steps)
+        if b == 0 { __no_memory() }
+    }
+    __set_state(b, 1)
+    store64(6295488, load64(6295488) + steps * 16)
+    var q = b + 16
+    var stop = b + load64(b) * 16
+    while q < stop {
+        store64(q, 0)
+        q += 8
+    }
+    return b + 16
+}
+
+fn __no_memory() {
+    print("Zero: out of memory")
+    __stop()
+}
+
+// how many bytes are in use right now
+fn mem_used() -> u64 {
+    var total: u64 = 0
+    var b: u64 = 1073741824
+    while b < load64(6295472) {
+        if __state(b) == 1 { total += load64(b) * 16 }
+        b += load64(b) * 16
+    }
+    return total
+}

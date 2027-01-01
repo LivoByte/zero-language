@@ -1,0 +1,6 @@
+
+Mistake in your program, line:
+2
+    var p = 5 as []u64
+What is wrong:
+this cast is not safe: the value is not of that type

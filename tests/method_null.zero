@@ -1,0 +1,6 @@
+struct P { x: u64 }
+fn P.get() -> u64 { return self.x }
+fn main() {
+    var a = new [1]P
+    print(a[0].get())
+}

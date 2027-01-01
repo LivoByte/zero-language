@@ -1,0 +1,4 @@
+fn main() {
+    var a: int = 4000000000
+    print(a * a)
+}

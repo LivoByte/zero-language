@@ -1,0 +1,7 @@
+fn main() {
+    var a = 9223372036854775807
+    var b = a + a
+    print("ok ${b}")
+    b = b + 2
+    print(b)
+}

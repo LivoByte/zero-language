@@ -1,0 +1,7 @@
+struct Node { next: Node, v: u64 }
+fn main() {
+    var n = new Node
+    n.v = 1
+    print(n.v)
+    print(n.next.v)
+}
